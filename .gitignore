@@ -1,0 +1,29 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Env & secrets (never commit!)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Terraform (Phase 4 safety net from Day 1)
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

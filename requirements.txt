@@ -1,0 +1,6 @@
+# Runtime only - goes into the Docker image
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+httpx==0.29.0
+redis==8.2.1
+prometheus-fastapi-instrumentator==8.1.1
