@@ -7,9 +7,13 @@ WORKDIR /build
 
 RUN python -m venv /opt/venv
 COPY requirements.txt .
-RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt
+RUN /opt/venv/bin/pip install --no-cache-dir -r requirements.txt \
+    && rm -rf /opt/venv/lib/python3.13/site-packages/pip* \
+              /opt/venv/lib/python3.13/site-packages/setuptools* \
+              /opt/venv/lib/python3.13/site-packages/wheel* \
+              /opt/venv/bin/pip*
 
-# Stage 2: minimal non-root runtime image
+# Stage 2: minimal non-root runtime image (no package manager)
 FROM python:3.13-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -19,7 +23,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN groupadd --system --gid 10001 appgroup \
-    && useradd --system --uid 10001 --gid 10001 --no-create-home appuser
+    && useradd --system --uid 10001 --gid 10001 --no-create-home appuser \
+    && rm -rf /usr/local/lib/python3.13/site-packages/pip* \
+              /usr/local/lib/python3.13/site-packages/setuptools* \
+              /usr/local/lib/python3.13/site-packages/wheel* \
+              /usr/local/lib/python3.13/ensurepip \
+              /usr/local/bin/pip*
 
 COPY --from=builder /opt/venv /opt/venv
 COPY app/ ./app/
