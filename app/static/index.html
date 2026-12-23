@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>kube-pulse Dashboard</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121c30;
+      --border: #24324d;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; letter-spacing: 0.3px; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-top: 4px; }
+    .actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: var(--accent);
+      color: #061321;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button:hover { opacity: 0.9; }
+    label.toggle { color: var(--muted); font-size: 0.85rem; display: flex; gap: 6px; align-items: center; cursor: pointer; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+    .grid .card { margin-bottom: 0; }
+    .label { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.6px; }
+    .val { font-size: 1.15rem; font-weight: 700; margin-top: 8px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, monospace; }
+    .pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      margin-top: 8px;
+    }
+    .ok { background: rgba(34, 197, 94, 0.16); color: #86efac; }
+    .warn { background: rgba(245, 158, 11, 0.18); color: #fde68a; }
+    .bad { background: rgba(239, 68, 68, 0.18); color: #fca5a5; }
+    .info { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; margin-right: 6px; }
+    .pods { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; min-height: 28px; }
+    .pod-chip {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 0.78rem;
+      padding: 4px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #0e1729;
+      color: #cbd5e1;
+    }
+    form { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+    input {
+      background: #0e1729;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 12px;
+      font-size: 0.9rem;
+    }
+    input[name="name"] { width: 170px; }
+    input[name="url"] { flex: 1; min-width: 240px; }
+    #form-msg { margin-top: 8px; font-size: 0.85rem; min-height: 18px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--border); font-size: 0.9rem; }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    td.mono { font-family: ui-monospace, SFMono-Regular, monospace; font-size: 0.83rem; word-break: break-all; }
+    .empty { color: var(--muted); font-size: 0.9rem; padding: 12px 0; }
+    .links { color: var(--muted); font-size: 0.85rem; display: flex; gap: 16px; flex-wrap: wrap; }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>kube-pulse</h1>
+        <div class="sub">HTTP uptime prober &amp; live Kubernetes pod / probe monitor</div>
+      </div>
+      <div class="actions">
+        <button id="refresh-btn" type="button">Refresh Status</button>
+        <button id="ping-btn" type="button" class="secondary">Ping / x5</button>
+        <label class="toggle"><input id="auto-toggle" type="checkbox"> Auto (3s)</label>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card">
+        <div class="label">App Version (Rolling Update)</div>
+        <div class="val" id="app-version">loading...</div>
+      </div>
+      <div class="card">
+        <div class="label">Instance / Pod Name</div>
+        <div class="val" id="app-instance">loading...</div>
+      </div>
+      <div class="card">
+        <div class="label">Liveness (/healthz)</div>
+        <span class="pill info" id="liveness-pill">checking</span>
+      </div>
+      <div class="card">
+        <div class="label">Readiness (/readyz)</div>
+        <span class="pill info" id="readiness-pill">checking</span>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="label">Recent Serving Instances (last 8 responses from GET /)</div>
+      <div class="pods" id="pod-history"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Add Target to Monitor (POST /targets)</div>
+      <form id="target-form">
+        <input name="name" placeholder="Name (e.g. self)" required maxlength="64">
+        <input name="url" placeholder="https://example.com or http://127.0.0.1:8095/healthz" required>
+        <button type="submit">Add Target</button>
+      </form>
+      <div id="form-msg"></div>
+    </section>
+
+    <section class="card">
+      <div class="label">Live Target Checks (GET /checks)</div>
+      <div id="checks-container" class="empty">No targets yet. Add one above to run live checks.</div>
+    </section>
+
+    <footer class="links">
+      <span>Raw endpoints:</span>
+      <a href="/" target="_blank">/ (JSON)</a>
+      <a href="/healthz" target="_blank">/healthz</a>
+      <a href="/readyz" target="_blank">/readyz</a>
+      <a href="/metrics" target="_blank">/metrics (Prometheus)</a>
+      <a href="/docs" target="_blank">/docs (Swagger)</a>
+    </footer>
+  </div>
+
+  <script>
+    const podHistory = [];
+    let autoTimer = null;
+
+    function setPill(el, cls, text) {
+      el.className = "pill " + cls;
+      el.textContent = text;
+    }
+
+    function recordInstance(instance) {
+      if (!instance) return;
+      podHistory.unshift(instance);
+      if (podHistory.length > 8) podHistory.pop();
+      const box = document.getElementById("pod-history");
+      box.replaceChildren();
+      for (const id of podHistory) {
+        const chip = document.createElement("span");
+        chip.className = "pod-chip";
+        chip.textContent = id;
+        box.appendChild(chip);
+      }
+    }
+
+    async function refreshRoot() {
+      const res = await fetch("/");
+      const data = await res.json();
+      document.getElementById("app-version").textContent = data.version;
+      document.getElementById("app-instance").textContent = data.instance;
+      recordInstance(data.instance);
+    }
+
+    async function refreshProbes() {
+      const liveEl = document.getElementById("liveness-pill");
+      try {
+        const r = await fetch("/healthz");
+        const d = await r.json();
+        setPill(liveEl, r.ok ? "ok" : "bad", `${d.status.toUpperCase()} (${r.status})`);
+      } catch {
+        setPill(liveEl, "bad", "UNREACHABLE");
+      }
+
+      const readyEl = document.getElementById("readiness-pill");
+      try {
+        const r = await fetch("/readyz");
+        const d = await r.json();
+        if (r.ok && d.redis === "connected") {
+          setPill(readyEl, "ok", `READY - redis ok (${r.status})`);
+        } else if (r.ok) {
+          setPill(readyEl, "warn", `READY - ${d.redis} (${r.status})`);
+        } else {
+          setPill(readyEl, "bad", `NOT READY - ${d.redis} (${r.status})`);
+        }
+      } catch {
+        setPill(readyEl, "bad", "UNREACHABLE");
+      }
+    }
+
+    async function refreshChecks() {
+      const container = document.getElementById("checks-container");
+      const res = await fetch("/checks");
+      const data = await res.json();
+      container.replaceChildren();
+      if (!data.results || data.results.length === 0) {
+        container.className = "empty";
+        container.textContent = "No targets yet. Add one above to run live checks.";
+        return;
+      }
+      container.className = "";
+      const table = document.createElement("table");
+      const thead = document.createElement("thead");
+      const headRow = document.createElement("tr");
+      for (const h of ["Name", "URL", "Status", "HTTP", "Latency", "Error"]) {
+        const th = document.createElement("th");
+        th.textContent = h;
+        headRow.appendChild(th);
+      }
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      for (const item of data.results) {
+        const tr = document.createElement("tr");
+
+        const tdName = document.createElement("td");
+        tdName.textContent = item.name;
+        tr.appendChild(tdName);
+
+        const tdUrl = document.createElement("td");
+        tdUrl.className = "mono";
+        tdUrl.textContent = item.url;
+        tr.appendChild(tdUrl);
+
+        const tdStatus = document.createElement("td");
+        const badge = document.createElement("span");
+        badge.className = "pill " + (item.ok ? "ok" : "bad");
+        badge.style.marginTop = "0";
+        badge.textContent = item.ok ? "UP" : "DOWN";
+        tdStatus.appendChild(badge);
+        tr.appendChild(tdStatus);
+
+        const tdCode = document.createElement("td");
+        tdCode.className = "mono";
+        tdCode.textContent = item.status_code ?? "-";
+        tr.appendChild(tdCode);
+
+        const tdLat = document.createElement("td");
+        tdLat.className = "mono";
+        tdLat.textContent = `${item.latency_ms} ms`;
+        tr.appendChild(tdLat);
+
+        const tdErr = document.createElement("td");
+        tdErr.className = "mono";
+        tdErr.textContent = item.error ?? "-";
+        tr.appendChild(tdErr);
+
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      container.appendChild(table);
+    }
+
+    async function refreshAll() {
+      await Promise.all([refreshRoot(), refreshProbes(), refreshChecks()]);
+    }
+
+    document.getElementById("refresh-btn").addEventListener("click", refreshAll);
+
+    document.getElementById("ping-btn").addEventListener("click", async () => {
+      for (let i = 0; i < 5; i++) {
+        await refreshRoot();
+      }
+    });
+
+    document.getElementById("auto-toggle").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        refreshAll();
+        autoTimer = setInterval(refreshAll, 3000);
+      } else {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    });
+
+    document.getElementById("target-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById("form-msg");
+      const formData = new FormData(e.target);
+      const payload = {
+        name: formData.get("name").toString().trim(),
+        url: formData.get("url").toString().trim(),
+      };
+      try {
+        const res = await fetch("/targets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          msg.style.color = "#fca5a5";
+          msg.textContent = `Rejected (${res.status}) - enter a valid http:// or https:// URL.`;
+          return;
+        }
+        msg.style.color = "#86efac";
+        msg.textContent = `Added target "${payload.name}"`;
+        e.target.reset();
+        await refreshChecks();
+      } catch {
+        msg.style.color = "#fca5a5";
+        msg.textContent = "Network error while adding target.";
+      }
+    });
+
+    refreshAll();
+  </script>
+</body>
+</html>

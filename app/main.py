@@ -4,10 +4,11 @@ import socket
 import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 from fastapi import FastAPI, Request, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from pydantic import AnyHttpUrl, BaseModel, Field
 from redis.asyncio import Redis
@@ -16,6 +17,7 @@ from redis.exceptions import RedisError
 APP_NAME = "kube-pulse"
 REQUEST_TIMEOUT_SECONDS = 3.0
 REDIS_TIMEOUT_SECONDS = 1.5
+STATIC_DIR = Path(__file__).resolve().parent / "static"
 
 
 class TargetCreate(BaseModel):
@@ -88,6 +90,10 @@ def create_app() -> FastAPI:
             "version": os.getenv("APP_VERSION", "v1"),
             "instance": socket.gethostname(),
         }
+
+    @application.get("/dashboard")
+    async def dashboard() -> FileResponse:
+        return FileResponse(STATIC_DIR / "index.html")
 
     @application.get("/healthz")
     async def healthz() -> dict[str, str]:

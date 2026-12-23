@@ -105,3 +105,11 @@ def test_metrics_endpoint_exposed() -> None:
         response = client.get("/metrics")
     assert response.status_code == 200
     assert "http_requests_total" in response.text
+
+
+def test_dashboard_serves_html() -> None:
+    with TestClient(create_app()) as client:
+        response = client.get("/dashboard")
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "kube-pulse" in response.text
