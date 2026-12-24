@@ -1,0 +1,25 @@
+#!/bin/bash
+set -euo pipefail
+
+dnf update -y
+dnf install -y docker
+systemctl enable --now docker
+
+docker network create pulse-net
+
+docker run -d \
+  --name redis \
+  --restart unless-stopped \
+  --network pulse-net \
+  redis:7-alpine
+
+docker pull "ghcr.io/danish20699/kube-pulse:${image_tag}"
+
+docker run -d \
+  --name kube-pulse \
+  --restart unless-stopped \
+  --network pulse-net \
+  -p 80:8000 \
+  -e APP_VERSION="${app_version}" \
+  -e REDIS_URL="redis://redis:6379/0" \
+  "ghcr.io/danish20699/kube-pulse:${image_tag}"
